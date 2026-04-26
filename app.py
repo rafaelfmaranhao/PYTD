@@ -1,26 +1,59 @@
+"""
+PyT Downloader - Script CLI legado (compatibilidade)
+Usa a nova estrutura de módulos
+"""
+
 import subprocess
 import os
 
-YTDLP = os.path.join(os.getcwd(), "yt-dlp.exe")
-FFMPEG = os.path.join(os.getcwd(), "ffmpeg.exe")
-DENO = os.path.join(os.getcwd(), "deno.exe")
+from src.config.paths import PathConfig
 
-def baixar_audio(url):
+
+def baixar_audio(url: str, output_dir: str = "."):
+    """
+    Baixa áudio de um vídeo do YouTube.
+    
+    Args:
+        url: URL do vídeo
+        output_dir: Diretório de saída
+    """
+    paths = PathConfig.get_executable_paths()
+
+    YTDLP = paths['ytdlp']
+    FFMPEG = paths['ffmpeg']
+    DENO = paths['deno']
+
+    if not YTDLP or not os.path.exists(YTDLP):
+        print("❌ yt-dlp.exe não encontrado. Coloque-o na pasta bin/ ou no diretório atual.")
+        return
+
+    if not FFMPEG or not os.path.exists(FFMPEG):
+        print("❌ ffmpeg.exe não encontrado. Coloque-o na pasta bin/ ou no diretório atual.")
+        return
+
+    output_template = os.path.join(output_dir, "%(title)s.%(ext)s")
+
     comando = [
         YTDLP,
         url,
         "-x",
         "--audio-format", "mp3",
         "--ffmpeg-location", FFMPEG,
-        "--extractor-args", "youtube:js_engine=deno",
-        "-o", "%(title)s.%(ext)s"
+        "-o", output_template,
+        "--newline"
     ]
 
-    # Passa DENO no PATH local (garante detecção automática)
-    env = os.environ.copy()
-    env["PATH"] = os.getcwd() + ";" + env["PATH"]
+    # Adiciona DENO se disponível
+    if DENO and os.path.exists(DENO):
+        comando.extend(["--extractor-args", "youtube:js_engine=deno"])
+        env = os.environ.copy()
+        env["PATH"] = os.path.dirname(DENO) + ";" + env["PATH"]
+    else:
+        env = os.environ.copy()
+        print("ℹ️ deno.exe não encontrado, usando engine padrão")
 
     subprocess.run(comando, env=env)
+
 
 if __name__ == "__main__":
     url = input("URL do vídeo: ")
